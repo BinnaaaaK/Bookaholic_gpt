@@ -1219,6 +1219,22 @@ function auditUntranslatedKoreanUI() {
     "샌드":"サンド","선셋":"サンセット","코발트":"コバルト","민트":"ミント","차콜":"チャコール"
   });
 
+
+
+  // ---------- Bookaholic 032: auth/search/upload/weather/chart/grid ----------
+  Object.assign(EN, {
+    "로그인":"Log in","회원가입":"Sign up","회원가입 완료":"Create account","이메일과 비밀번호를 확인한 뒤 가입해 주세요.":"Enter and confirm your email and password to sign up.",
+    "회원가입에는 이메일·비밀번호·비밀번호 확인이 필요해요.":"Email, password, and password confirmation are required.","비밀번호와 비밀번호 확인이 일치하지 않아요.":"The passwords do not match.",
+    "내 표지 이미지 업로드":"Upload my cover image","클릭해서 파일을 고르거나 이미지를 여기로 드래그하세요.":"Choose an image or drag and drop it here.","자동으로 압축해 이 기기와 계정 데이터에 저장합니다.":"The image is compressed and saved with your device/account data.","내가 올린 표지":"My uploaded cover","내 표지 이미지를 적용했어요.":"Your cover image was applied.",
+    "이미지 파일을 선택해 주세요.":"Choose an image file.","이미지는 10MB 이하로 선택해 주세요.":"Choose an image under 10 MB.","이미지를 읽지 못했어요.":"Could not read the image.","지원하지 않는 이미지 형식이에요.":"This image format is not supported.","이미지 업로드에 실패했어요.":"Image upload failed.",
+    "현재 날씨 배경":"Current-weather background","위치 권한을 허용하면 비·눈·맑음 등 현재 날씨를 배경에 은은하게 반영해요.":"Allow location access to softly reflect rain, snow, clear skies, and other current weather in the background.","현재 위치로 날씨 새로고침":"Refresh weather from current location","정확한 위치는 저장하지 않고 약 1km 단위로 둥글린 좌표만 날씨 조회에 사용합니다.":"Your exact location is not stored; rounded coordinates of roughly 1 km are used only for weather lookup.","날씨 배경":"Weather background","위치 권한이 필요해요. 브라우저에서 위치 접근을 허용해 주세요.":"Location permission is needed. Allow location access in your browser.","날씨 배경을 불러오지 못했어요.":"Could not load the weather background.",
+    "어떤 그래프로 볼까요?":"How would you like to view this goal?","자동 추천":"Auto recommendation","캘린더 그리드":"Calendar grid","주간 막대":"Weekly bars","월간 막대":"Monthly bars","추이선":"Trend line","목표 성격에 맞는 추천 그래프를 쓰거나 직접 선택할 수 있어요.":"Use the recommended chart for this goal or choose one yourself.","내가 고른 그래프":"My chart","그래프 변경":"Change chart","목표 수정에서 언제든 그래프 방식을 바꿀 수 있어요.":"You can change the chart any time in Edit goal.","최근 12주를 월요일부터 일요일 순서로 보여줘요.":"Shows the last 12 weeks from Monday through Sunday.","목표 추이":"Goal trend",
+    "기록이 쌓이면 연도별 비교가 여기에 표시돼요.":"Year-by-year comparisons will appear here as records build up."
+  });
+  Object.assign(PACKS["zh-CN"], {"로그인":"登录","회원가입":"注册","회원가입 완료":"完成注册","내 표지 이미지 업로드":"上传我的封面","클릭해서 파일을 고르거나 이미지를 여기로 드래그하세요.":"点击选择图片，或将图片拖到这里。","현재 날씨 배경":"当前天气背景","날씨 배경":"天气背景","어떤 그래프로 볼까요?":"想用哪种图表查看？","자동 추천":"自动推荐","캘린더 그리드":"日历网格","주간 막대":"周柱状图","월간 막대":"月柱状图","추이선":"趋势线","내가 고른 그래프":"我选择的图表","그래프 변경":"更改图表","기록이 쌓이면 연도별 비교가 여기에 표시돼요.":"记录积累后会在这里显示年度比较。"});
+  Object.assign(PACKS["zh-TW"], {"로그인":"登入","회원가입":"註冊","회원가입 완료":"完成註冊","내 표지 이미지 업로드":"上傳我的封面","클릭해서 파일을 고르거나 이미지를 여기로 드래그하세요.":"點擊選擇圖片，或把圖片拖到這裡。","현재 날씨 배경":"目前天氣背景","날씨 배경":"天氣背景","어떤 그래프로 볼까요?":"想用哪種圖表查看？","자동 추천":"自動推薦","캘린더 그리드":"日曆網格","주간 막대":"週長條圖","월간 막대":"月長條圖","추이선":"趨勢線","내가 고른 그래프":"我選擇的圖表","그래프 변경":"更改圖表","기록이 쌓이면 연도별 비교가 여기에 표시돼요.":"紀錄累積後會在這裡顯示年度比較。"});
+  Object.assign(PACKS.ja, {"로그인":"ログイン","회원가입":"新規登録","회원가입 완료":"登録する","내 표지 이미지 업로드":"自分の表紙画像をアップロード","클릭해서 파일을 고르거나 이미지를 여기로 드래그하세요.":"クリックして画像を選ぶか、ここにドラッグ＆ドロップしてください。","현재 날씨 배경":"現在の天気背景","날씨 배경":"天気背景","어떤 그래프로 볼까요?":"どのグラフで表示しますか？","자동 추천":"自動おすすめ","캘린더 그리드":"カレンダーグリッド","주간 막대":"週間バー","월간 막대":"月間バー","추이선":"推移線","내가 고른 그래프":"選んだグラフ","그래프 변경":"グラフを変更","기록이 쌓이면 연도별 비교가 여기에 표시돼요.":"記録が増えると年別比較がここに表示されます。"});
+
   function installDialogTranslation(){
     if(window.__mboDialogsLocalized) return;
     window.__mboDialogsLocalized=true;
