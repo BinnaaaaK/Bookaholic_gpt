@@ -4064,3 +4064,75 @@ body.auth-locked #authGate .auth-gate-signup-btn{
     font-size:11.5px;
   }
 }
+
+
+/* ==========================================================================
+   034 — verified cover search + consistent auth header
+   ========================================================================== */
+.public-auth-dock{
+  display:flex !important;
+  align-items:center;
+  gap:8px;
+  max-width:min(76vw,560px);
+}
+.public-auth-dock.hidden{display:flex !important;}
+.public-auth-dock button,
+.public-auth-dock #publicLoginBtn,
+.public-auth-dock #publicSignupBtn,
+.public-auth-dock #publicLogoutBtn{
+  min-height:40px;
+  padding:8px 14px;
+  border-radius:999px;
+  border:1px solid var(--line-strong) !important;
+  background:color-mix(in srgb,var(--card) 94%,transparent) !important;
+  color:var(--ink) !important;
+  font-size:12px;
+  font-weight:750;
+  box-shadow:0 7px 24px rgba(0,0,0,.22);
+}
+.public-auth-dock button:hover{border-color:var(--cloth) !important;background:color-mix(in srgb,var(--cloth-bg) 62%,var(--card)) !important;opacity:1;}
+.public-auth-user{
+  display:flex;
+  align-items:center;
+  min-height:40px;
+  max-width:310px;
+  padding:8px 13px;
+  border:1px solid var(--line);
+  border-radius:999px;
+  background:color-mix(in srgb,var(--card) 88%,transparent);
+  color:var(--ink-soft);
+  font:650 11.5px/1.2 "Avenir Next","Segoe UI","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  box-shadow:0 7px 24px rgba(0,0,0,.16);
+}
+.public-auth-dock[data-state="signed-in"] .public-auth-user::first-letter{color:var(--cloth);}
+.auth-primary-row-034{
+  width:min(100%,572px);
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+  margin:14px auto 10px;
+}
+body.auth-locked #authGate .auth-primary-row-034 .auth-equal-btn{
+  width:100% !important;
+  min-width:0 !important;
+  min-height:50px !important;
+  margin:0 !important;
+  border-radius:10px !important;
+  border:1px solid var(--line-strong) !important;
+  background:var(--card) !important;
+  color:var(--ink) !important;
+  box-shadow:none !important;
+}
+body.auth-locked #authGate .auth-primary-row-034 .auth-equal-btn:hover{
+  border-color:var(--cloth) !important;
+  background:var(--cloth-bg) !important;
+}
+@media(max-width:700px){
+  .public-auth-dock{max-width:calc(100vw - 16px);gap:5px;}
+  .public-auth-dock button,.public-auth-user{min-height:36px;padding:7px 10px;font-size:10.5px;}
+  .public-auth-user{max-width:46vw;}
+  .auth-primary-row-034{grid-template-columns:1fr 1fr;gap:8px;}
+}
