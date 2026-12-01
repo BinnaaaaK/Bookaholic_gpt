@@ -5413,18 +5413,49 @@ document
     setTimeout(()=>{setEmailAuthMode(mode);document.getElementById("emailAuthModal")?.classList.remove("hidden");},0);
   }
   function ensurePublicAuthDock(){
-    let dock=document.getElementById("publicAuthDock");if(!dock){dock=document.createElement("div");dock.id="publicAuthDock";dock.className="public-auth-dock sans";dock.innerHTML=`<button type="button" id="publicLoginBtn" aria-label="${t32("로그인")}">${t32("로그인")}</button><button type="button" id="publicSignupBtn" class="primary" aria-label="${t32("회원가입")}">${t32("회원가입")}</button>`;document.body.appendChild(dock);dock.querySelector("#publicLoginBtn").onclick=()=>openAuthMode("login");dock.querySelector("#publicSignupBtn").onclick=()=>openAuthMode("signup");}
-    supabaseClient.auth.getSession().then(({data})=>dock.classList.toggle("hidden",!!data.session));return dock;
+    let dock=document.getElementById("publicAuthDock");
+    if(!dock){
+      dock=document.createElement("div");
+      dock.id="publicAuthDock";
+      dock.className="public-auth-dock sans";
+      dock.innerHTML=`<button type="button" id="publicLoginBtn" aria-label="${t32("로그인")}">${t32("로그인")}</button><button type="button" id="publicSignupBtn" class="primary" aria-label="${t32("회원가입")}">${t32("회원가입")}</button>`;
+      document.body.appendChild(dock);
+      dock.querySelector("#publicLoginBtn").onclick=()=>openAuthMode("login");
+      dock.querySelector("#publicSignupBtn").onclick=()=>openAuthMode("signup");
+    }
+    supabaseClient.auth.getSession().then(({data})=>dock.classList.toggle("hidden",!!data.session));
+    return dock;
   }
   function ensureAuthGateClarity(){
-    const gate=document.getElementById("authGate");if(!gate)return;
-    const email=document.getElementById("authGateEmailBtn");if(email){email.textContent=t32("로그인");email.onclick=e=>{e.preventDefault();openAuthMode("login");};}
+    const gate=document.getElementById("authGate");
+    if(!gate)return;
+
+    const email=document.getElementById("authGateEmailBtn");
+    const github=document.getElementById("authGateGithubBtn");
+
     if(email){
+      email.textContent=t32("로그인");
+      email.onclick=e=>{e.preventDefault();openAuthMode("login");};
       email.classList.add("auth-gate-login-btn");
       email.setAttribute("aria-label",t32("로그인"));
     }
-    if(!document.getElementById("authGateSignupBtn")){
-      const btn=document.createElement("button");btn.id="authGateSignupBtn";btn.type="button";btn.className="auth-gate-signup-btn";btn.textContent=t32("회원가입");btn.setAttribute("aria-label",t32("회원가입"));btn.onclick=()=>openAuthMode("signup");email?.insertAdjacentElement("afterend",btn);
+
+    let signup=document.getElementById("authGateSignupBtn");
+    if(!signup){
+      signup=document.createElement("button");
+      signup.id="authGateSignupBtn";
+      signup.type="button";
+      signup.className="auth-gate-signup-btn";
+      signup.onclick=()=>openAuthMode("signup");
+    }
+    signup.textContent=t32("회원가입");
+    signup.setAttribute("aria-label",t32("회원가입"));
+
+    // 가입은 GitHub 로그인 다음에 배치한다.
+    if(github){
+      github.insertAdjacentElement("afterend",signup);
+    }else if(email){
+      email.insertAdjacentElement("afterend",signup);
     }
   }
 
