@@ -180,6 +180,8 @@ function safeDate(v){
 }
 function safeCoverUrl(v){
   if(typeof v !== "string" || !v) return null;
+  // User-uploaded covers are compressed before storage. Keep only bounded image data URLs.
+  if(/^data:image\/(?:png|jpe?g|webp);base64,/i.test(v)) return v.length <= 420000 ? v : null;
   try{
     const u = new URL(v, location.href);
     return u.protocol === "https:" ? u.href : null;
@@ -405,6 +407,8 @@ function ensureRoutineGoalShape(r){
   if(!Number.isFinite(Number(r.goal.weeklyTarget))) r.goal.weeklyTarget = 3;
   r.goal.weeklyTarget = Math.max(1, Math.min(7, parseInt(r.goal.weeklyTarget)||3));
   if(typeof r.goal.startedAt !== "string") r.goal.startedAt = "";
+  const chartTypes = new Set(["auto","grid","weekly","monthly","line"]);
+  if(!chartTypes.has(r.goal.chartType)) r.goal.chartType = "auto";
   return r.goal;
 }
 function routineGoalConfigured(r){ return !!ensureRoutineGoalShape(r).configured; }
@@ -541,7 +545,7 @@ function renderMboOverview(){
 
   const year=mboOverviewYear;
   const jan1=new Date(year,0,1);
-  const start=new Date(jan1); start.setDate(start.getDate()-jan1.getDay());
+  const start=startOfWeekMonday(jan1);
   const dec31=new Date(year,11,31);
   const today=new Date(); today.setHours(0,0,0,0);
   const firstEligible=mboFirstEligibleDate(year);
@@ -586,7 +590,7 @@ function renderMboOverview(){
     <div><b>${all.length}</b><span>기록된 연도</span></div>`;
   document.getElementById("mboYearList").innerHTML=all.length
     ? all.map(x=>`<button type="button" class="mbo-year-chip ${x.year===year?"active":""}" data-mbo-year="${x.year}"><b>${x.year}</b><span>평균 ${x.avg}% · 중앙값 ${x.median}%</span></button>`).join("")
-    : `<span class="rc-note">기록이 쌓이면 연도별 비교가 여기에 표시돼요.</span>`;
+    : `<span class="rc-note">${tr("기록이 쌓이면 연도별 비교가 여기에 표시돼요.")}</span>`;
   document.querySelectorAll("[data-mbo-year]").forEach(btn=>btn.onclick=()=>{
     mboOverviewYear=parseInt(btn.dataset.mboYear);
     renderMboOverview();
@@ -983,7 +987,7 @@ function openGoalSetup(routineId, step=1){
   const r=getRoutine(routineId); if(!r) return;
   const g=ensureRoutineGoalShape(r);
   if(!goalSetupDraft || goalSetupDraft.routineId!==routineId){
-    goalSetupDraft={routineId, statement:g.statement||"", reason:g.reason||"", weeklyTarget:g.weeklyTarget||3, goalTime:r.goalTime||"", targetValue:r.targetValue};
+    goalSetupDraft={routineId, statement:g.statement||"", reason:g.reason||"", weeklyTarget:g.weeklyTarget||3, goalTime:r.goalTime||"", targetValue:r.targetValue, chartType:g.chartType||"auto"};
   }
   document.getElementById("goalSetupCard").classList.remove("hidden");
   renderGoalSetupStep(step);
@@ -1000,13 +1004,16 @@ function renderGoalSetupStep(step){
     document.getElementById("goalPrevBtn").onclick=()=>renderGoalSetupStep(1);
     document.getElementById("goalNextBtn").onclick=()=>{ d.reason=document.getElementById("goalReasonInput").value.trim(); renderGoalSetupStep(3); };
   }else{
-    box.innerHTML=`<h3>현실적으로 얼마나 자주 할까요?</h3><p class="rc-note">처음에는 조금 쉬운 기준이 좋습니다. 달성한 경험을 쌓은 뒤 언제든 높일 수 있어요.</p><div class="goal-frequency-row"><span>일주일에</span><input type="number" id="goalWeeklyInput" min="1" max="7" value="${d.weeklyTarget}"><span>번</span></div>${r.kind==="time"?`<div class="goal-frequency-row"><span>${r.id==="wake_early"?"기상":r.id==="sleep_early"?"취침":"시간"} 기준</span><input type="time" id="goalTimeSetupInput" value="${d.goalTime||r.goalTime}"></div>`:""}${r.kind==="number"?`<div class="goal-frequency-row"><span>숫자 목표</span><input type="number" step="any" id="goalNumberTargetInput" value="${d.targetValue??r.targetValue??""}"><span>${escapeHtml(r.unit||"")}</span></div>`:""}<div class="goal-step-actions"><button class="secondary" id="goalPrevBtn">← 이전</button><button id="goalSaveBtn">이 목표로 시작하기</button></div>`;
+    const chartRecommend = r.kind==="time"||r.kind==="number" ? "line" : r.kind==="note" ? "grid" : "weekly";
+    box.innerHTML=`<h3>현실적으로 얼마나 자주 할까요?</h3><p class="rc-note">처음에는 조금 쉬운 기준이 좋습니다. 달성한 경험을 쌓은 뒤 언제든 높일 수 있어요.</p><div class="goal-frequency-row"><span>일주일에</span><input type="number" id="goalWeeklyInput" min="1" max="7" value="${d.weeklyTarget}"><span>번</span></div>${r.kind==="time"?`<div class="goal-frequency-row"><span>${r.id==="wake_early"?"기상":r.id==="sleep_early"?"취침":"시간"} 기준</span><input type="time" id="goalTimeSetupInput" value="${d.goalTime||r.goalTime}"></div>`:""}${r.kind==="number"?`<div class="goal-frequency-row"><span>숫자 목표</span><input type="number" step="any" id="goalNumberTargetInput" value="${d.targetValue??r.targetValue??""}"><span>${escapeHtml(r.unit||"")}</span></div>`:""}<div class="goal-chart-choice"><label for="goalChartTypeInput">${tr("어떤 그래프로 볼까요?")}</label><select id="goalChartTypeInput"><option value="auto">${tr("자동 추천")} · ${tr(chartRecommend==="line"?"추이선":chartRecommend==="grid"?"캘린더 그리드":"주간 막대")}</option><option value="grid">${tr("캘린더 그리드")}</option><option value="weekly">${tr("주간 막대")}</option><option value="monthly">${tr("월간 막대")}</option><option value="line">${tr("추이선")}</option></select><p class="rc-note">${tr("목표 성격에 맞는 추천 그래프를 쓰거나 직접 선택할 수 있어요.")}</p></div><div class="goal-step-actions"><button class="secondary" id="goalPrevBtn">← 이전</button><button id="goalSaveBtn">이 목표로 시작하기</button></div>`;
+    const chartSelect=document.getElementById("goalChartTypeInput"); if(chartSelect) chartSelect.value=d.chartType||"auto";
     document.getElementById("goalPrevBtn").onclick=()=>renderGoalSetupStep(2);
     document.getElementById("goalSaveBtn").onclick=async()=>{
       d.weeklyTarget=Math.max(1,Math.min(7,parseInt(document.getElementById("goalWeeklyInput").value)||3));
+      d.chartType=document.getElementById("goalChartTypeInput")?.value || d.chartType || "auto";
       if(r.kind==="time"){ const t=document.getElementById("goalTimeSetupInput").value; if(t) r.goalTime=t; }
       if(r.kind==="number"){ const v=Number(document.getElementById("goalNumberTargetInput").value); if(Number.isFinite(v)){r.targetValue=v; d.targetValue=v;} }
-      r.goal={configured:true, statement:d.statement||`${r.name}을(를) 꾸준히 하기`, reason:d.reason, weeklyTarget:d.weeklyTarget, startedAt:r.goal&&r.goal.startedAt?r.goal.startedAt:todayStr()};
+      r.goal={configured:true, statement:d.statement||`${r.name}을(를) 꾸준히 하기`, reason:d.reason, weeklyTarget:d.weeklyTarget, startedAt:r.goal&&r.goal.startedAt?r.goal.startedAt:todayStr(), chartType:d.chartType||"auto"};
       goalSetupDraft=null; await saveData(); document.getElementById("goalSetupCard").classList.add("hidden"); renderBridge(r.id);
     };
   }
@@ -1053,7 +1060,7 @@ function routineMonthWeekAverage(r,year,month){
   return {avg,weeks:weekCount,success:totalSuccess,target,rate:Math.min(100,Math.round(avg/target*100))};
 }
 function renderRoutineYearGrid(r,year){
-  const jan1=new Date(year,0,1),start=new Date(jan1);start.setDate(start.getDate()-jan1.getDay());const dec31=new Date(year,11,31),today=new Date();today.setHours(0,0,0,0);const g=ensureRoutineGoalShape(r);let cells='',i=0;const monthAt={};
+  const jan1=new Date(year,0,1),start=startOfWeekMonday(jan1);const dec31=new Date(year,11,31),today=new Date();today.setHours(0,0,0,0);const g=ensureRoutineGoalShape(r);let cells='',i=0;const monthAt={};
   for(const d=new Date(start);d<=dec31;d.setDate(d.getDate()+1),i++){if(d<jan1){cells+=`<div class="heatmap-cell empty"></div>`;continue;}if(d.getDate()===1)monthAt[Math.floor(i/7)]=(d.getMonth()+1)+'월';const key=dkey(d),future=d>today,before=g.startedAt&&key<g.startedAt;if(future||before){cells+=`<div class="heatmap-cell mbo-unavailable" data-tooltip="${escapeAttr(key+" · "+tr(future?"미래 날짜":"목표 시작 전"))}"></div>`;}else{const e=routineEntry(r,key),ok=routineSuccess(r,e);cells+=`<div class="heatmap-cell ${ok?'l3':''}" data-tooltip="${escapeAttr(routineTooltipText(r,key))}"></div>`;}}
   const cols=Math.ceil(i/7);let months='';for(let c=0;c<cols;c++)months+=`<span>${monthAt[c]||''}</span>`;document.getElementById('routineDetailHeatmap').innerHTML=cells;document.getElementById('routineYearMonths').innerHTML=months;document.getElementById('routineYearGridTitle').textContent=`${year}년 전체 기록`;
 }
@@ -1547,7 +1554,7 @@ function renderContrib(){
   data.books.flatMap(b=>b.sessions||[]).forEach(s=>{ byDate[s.date] = (byDate[s.date]||0) + s.minutes; });
   const keyOf = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
   const jan1 = new Date(year,0,1);
-  const start = new Date(jan1); start.setDate(start.getDate() - jan1.getDay());
+  const start = startOfWeekMonday(jan1);
   const dec31 = new Date(year,11,31);
 
   let cells = "", i = 0, activeDays = 0, totalMin = 0;
@@ -3030,46 +3037,47 @@ document.getElementById("setPasswordSaveBtn")?.addEventListener("click", async (
 document.getElementById("emailSignUpBtn")?.addEventListener("click", async () => {
   const email = document.getElementById("emailAuthEmail")?.value.trim();
   const password = document.getElementById("emailAuthPassword")?.value;
+  const passwordConfirm = document.getElementById("emailAuthPasswordConfirm")?.value;
+  const confirmGroup = document.getElementById("emailPasswordConfirmGroup");
   const message = document.getElementById("emailAuthMessage");
 
-  if(!email || !password){
-    if(message) message.textContent = "이메일과 비밀번호만 입력하면 바로 가입할 수 있어요.";
+  if(!email || !password || !passwordConfirm){
+    confirmGroup?.classList.remove("hidden");
+    if(message) message.textContent = "회원가입에는 이메일·비밀번호·비밀번호 확인이 필요해요.";
     return;
   }
-
+  if(password !== passwordConfirm){
+    if(message) message.textContent = "비밀번호와 비밀번호 확인이 일치하지 않아요.";
+    return;
+  }
   const passwordIssue = validatePasswordStrength(password);
-  if(passwordIssue){
-    if(message) message.textContent = passwordIssue;
-    return;
-  }
+  if(passwordIssue){ if(message) message.textContent=passwordIssue; return; }
 
   if(message) message.textContent = "가입 요청 중…";
-
   const { data, error } = await supabaseClient.auth.signUp({
     email,
     password,
     options: { emailRedirectTo: "https://binnaaaak.github.io/Bookaholic_gpt/" }
   });
-
   if(error){
     console.error(error);
-    const code = String(error.code||"");
-    const msg = String(error.message||"").toLowerCase();
+    const code=String(error.code||"");
+    const msg=String(error.message||"").toLowerCase();
     if(code==="over_email_send_rate_limit" || msg.includes("rate limit")){
-      if(message) message.textContent = "인증 메일 발송 한도에 도달했어요. 비밀번호 문제는 아니에요. 잠시 후 다시 시도하거나 ‘회원가입 없이 시작’을 이용해 주세요.";
+      if(message) message.textContent="인증 메일 발송 한도에 도달했어요. 비밀번호 문제는 아니에요. 잠시 후 다시 시도하거나 ‘회원가입 없이 시작’을 이용해 주세요.";
       showToast("인증 메일 발송 한도에 도달했어요. 회원가입 없이도 바로 시작할 수 있어요.","error",6500);
+    }else if(msg.includes("already") || msg.includes("registered")){
+      if(message) message.textContent="이미 가입된 이메일이에요. 위의 ‘로그인’ 탭에서 로그인해 주세요.";
     }else{
-      if(message) message.textContent = "회원가입에 실패했습니다: " + error.message;
+      if(message) message.textContent="회원가입에 실패했습니다: "+error.message;
     }
     return;
   }
-
   if(signUpLooksLikeExistingAccount(data)){
-    if(message) message.textContent = "이미 가입된 이메일일 수 있어요. 로그인하거나 비밀번호 찾기를 이용해 주세요.";
+    if(message) message.textContent="이미 가입된 이메일일 수 있어요. ‘로그인’ 탭을 이용해 주세요.";
     return;
   }
-
-  if(message) message.textContent = "가입 요청 완료! 받은 메일의 인증 링크를 한 번만 눌러 주세요.";
+  if(message) message.textContent="가입 요청 완료! 받은 메일의 인증 링크를 한 번만 눌러 주세요.";
 });
 
 document.getElementById("emailLoginBtn")?.addEventListener("click", async () => {
@@ -5211,4 +5219,232 @@ document
     supabaseClient.auth.onAuthStateChange((_e,session)=>{if(session?.user) document.getElementById("guestConnectDock")?.remove(); else setTimeout(ensureGuestConnectDock,50);});
   }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",init026,{once:true}); else init026();
+})();
+
+
+/* ==========================================================================\n   Bookaholic 032: discovery/auth/upload/weather/chart/grid consistency\n   ========================================================================== */
+(() => {
+  const WEATHER_PREF_KEY="bookaholic-weather-background-v1";
+  const WEATHER_CACHE_KEY="bookaholic-weather-cache-v1";
+  const CHART_LABELS={auto:"자동 추천",grid:"캘린더 그리드",weekly:"주간 막대",monthly:"월간 막대",line:"추이선"};
+
+  const t32=(s)=>{ try{return typeof tr==="function"?tr(s):s;}catch(_){return s;} };
+  const lang32=()=>window.I18N?.getLanguage?.()||"ko";
+
+  // ---------- Monday-first grid labels + aligned 12-week mini grids ----------
+  function weekdayNamesMondayFirst(){
+    const locale={"ko":"ko-KR","en":"en-US","ja":"ja-JP","zh-CN":"zh-CN","zh-TW":"zh-TW"}[lang32()]||lang32();
+    const base=new Date(2026,10,30); // Monday
+    return Array.from({length:7},(_,i)=>{const d=new Date(base);d.setDate(d.getDate()+i);return new Intl.DateTimeFormat(locale,{weekday:"short"}).format(d);});
+  }
+  function normalizeWeekdayRails(){
+    const labels=weekdayNamesMondayFirst();
+    document.querySelectorAll(".contrib-days").forEach(rail=>{
+      const spans=[...rail.querySelectorAll("span")];
+      spans.forEach((s,i)=>{const next=(i===0||i===2||i===4)?labels[i]:"";if(s.textContent!==next)s.textContent=next;});
+      rail.dataset.weekStarts="monday";
+    });
+  }
+  if(typeof routineMiniHeatmapHtml==="function"){
+    routineMiniHeatmapHtml=function(r,days=84){
+      const today=new Date();today.setHours(0,0,0,0);
+      const currentMonday=startOfWeekMonday(today);
+      const weeks=Math.max(1,Math.ceil(days/7));
+      const start=new Date(currentMonday);start.setDate(start.getDate()-(weeks-1)*7);
+      let cells="";
+      for(let i=0;i<weeks*7;i++){
+        const d=new Date(start);d.setDate(d.getDate()+i);
+        const key=dkey(d);
+        const future=d>today;
+        const ok=!future&&routineSuccess(r,routineEntry(r,key));
+        cells+=`<div class="heatmap-cell ${future?"mbo-unavailable":ok?"l3":""}" data-tooltip="${escapeAttr(future?`${key} · ${t32("미래 날짜")}`:routineTooltipText(r,key))}"></div>`;
+      }
+      return cells;
+    };
+  }
+
+  // ---------- Better partial-title / multi-edition search ----------
+  function normalizeSearchText(s){return String(s||"").normalize("NFKC").toLowerCase().replace(/[·•….,!?()\[\]{}:;"'‘’“”_-]+/g," ").replace(/\s+/g," ").trim();}
+  function searchTokens(s){return normalizeSearchText(s).split(" ").filter(x=>x.length>=2);}
+  function searchVariants(raw){
+    const q=String(raw||"").trim();const compact=q.replace(/[\s-]/g,"");
+    if(/^(?:\d{10}|\d{13})$/.test(compact)) return [`isbn:${compact}`];
+    const clean=normalizeSearchText(q);const tokens=searchTokens(q);const longest=tokens.slice().sort((a,b)=>b.length-a.length)[0];
+    return [...new Set([q,clean,clean?`intitle:${clean}`:"",longest?`intitle:${longest}`:"",tokens[0]||""])].filter(Boolean).slice(0,5);
+  }
+  function candidateScore(c,raw){
+    const q=normalizeSearchText(raw), title=normalizeSearchText(c.title), author=normalizeSearchText(c.author), pub=normalizeSearchText(c.publisher);
+    const toks=searchTokens(raw);let s=0;
+    if(title===q)s+=120; if(title.startsWith(q))s+=85; if(title.includes(q))s+=70;
+    toks.forEach(tok=>{if(title.includes(tok))s+=28;else if(author.includes(tok))s+=14;else if(pub.includes(tok))s+=5;});
+    if(c.cover)s+=22;if(c.publisher)s+=5;if(c.isbn)s+=5; if(c.language==="ko"||c.language==="kor")s+=7;
+    return s;
+  }
+  async function fetchJson(url,timeoutMs=8000){
+    const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),timeoutMs);
+    try{const r=await fetch(url,{signal:ctrl.signal,mode:"cors",cache:"no-store"});if(!r.ok)throw new Error(`${r.status}`);return await r.json();}finally{clearTimeout(timer);}
+  }
+  function openEditionCandidate(ed,work){
+    const isbn13=(ed?.isbn_13||[])[0]||"",isbn10=(ed?.isbn_10||[])[0]||"",isbn=isbn13||isbn10;
+    const coverId=(ed?.covers||[]).find(x=>Number(x)>0);
+    return {source:"Open Library",sourceId:ed?.key||"",title:ed?.title||work?.title||"",subtitle:ed?.subtitle||"",author:(work?.author_name||[]).join(", "),publisher:(ed?.publishers||[])[0]||"",publishedDate:ed?.publish_date||"",pages:Number(ed?.number_of_pages)||0,isbn,isbn13,isbn10,cover:coverId?`https://covers.openlibrary.org/b/id/${coverId}-L.jpg`:(isbn?`https://covers.openlibrary.org/b/isbn/${encodeURIComponent(isbn)}-L.jpg?default=false`:null),language:(ed?.languages||[])[0]?.key?.split("/").pop()||""};
+  }
+  async function expandedOpenLibrary(raw){
+    const fields="key,title,author_name,publisher,first_publish_year,isbn,cover_i,number_of_pages_median,language";
+    const urls=[
+      `https://openlibrary.org/search.json?title=${encodeURIComponent(raw)}&limit=14&fields=${encodeURIComponent(fields)}&lang=${encodeURIComponent(lang32().slice(0,2))}`,
+      `https://openlibrary.org/search.json?q=${encodeURIComponent(raw)}&limit=14&fields=${encodeURIComponent(fields)}`
+    ];
+    const results=await Promise.allSettled(urls.map(u=>fetchJson(u,8500)));
+    const docs=[];results.forEach(r=>{if(r.status==="fulfilled")docs.push(...(r.value.docs||[]));});
+    const uniqueWorks=[];const seen=new Set();for(const d of docs){if(d?.key&&!seen.has(d.key)){seen.add(d.key);uniqueWorks.push(d);}if(uniqueWorks.length>=5)break;}
+    const base=docs.map(openLibraryCandidate);
+    const editions=(await Promise.allSettled(uniqueWorks.map(async w=>{
+      if(!String(w.key||"").startsWith("/works/"))return[];
+      const j=await fetchJson(`https://openlibrary.org${w.key}/editions.json?limit=18`,8500);
+      return (j.entries||[]).map(ed=>openEditionCandidate(ed,w));
+    }))).flatMap(r=>r.status==="fulfilled"?r.value:[]);
+    return [...base,...editions];
+  }
+  searchBookCandidates=async function(query){
+    const raw=String(query||"").trim();if(!raw)return[];
+    const variants=searchVariants(raw);
+    const googleSettled=await Promise.allSettled(variants.map(async q=>{
+      try{return ((await googleBooksFetch(q,7000)).items||[]).map(googleCandidate);}catch(_){try{return ((await googleBooksJsonp(q,9000)).items||[]).map(googleCandidate);}catch(__){return[];}}
+    }));
+    const google=googleSettled.flatMap(r=>r.status==="fulfilled"?r.value:[]);
+    let open=[];try{open=await expandedOpenLibrary(raw);}catch(e){console.warn("Open Library edition expansion failed",e);}
+    let merged=dedupeBookCandidates([...google,...open]);
+    const toks=searchTokens(raw);
+    const relevant=merged.filter(c=>{const hay=normalizeSearchText(`${c.title} ${c.author}`);return !toks.length||toks.some(tok=>hay.includes(tok));});
+    if(relevant.length)merged=relevant;
+    merged.sort((a,b)=>candidateScore(b,raw)-candidateScore(a,raw));
+    return merged.slice(0,60);
+  };
+
+  // ---------- Cover upload / drag and drop ----------
+  function compressCoverFile(file){
+    return new Promise((resolve,reject)=>{
+      if(!file||!String(file.type||"").startsWith("image/"))return reject(new Error(t32("이미지 파일을 선택해 주세요.")));
+      if(file.size>10*1024*1024)return reject(new Error(t32("이미지는 10MB 이하로 선택해 주세요.")));
+      const reader=new FileReader();
+      reader.onerror=()=>reject(new Error(t32("이미지를 읽지 못했어요.")));
+      reader.onload=()=>{const img=new Image();img.onload=()=>{let w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;const scale=Math.min(1,420/w,640/h);w=Math.max(1,Math.round(w*scale));h=Math.max(1,Math.round(h*scale));const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d",{alpha:false});ctx.fillStyle="#fff";ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);let data=canvas.toDataURL("image/webp",.78);if(!data.startsWith("data:image/webp"))data=canvas.toDataURL("image/jpeg",.78);if(data.length>390000)data=canvas.toDataURL("image/jpeg",.62);if(data.length>420000)return reject(new Error(t32("이미지 용량을 더 줄인 뒤 다시 시도해 주세요.")));resolve(data);};img.onerror=()=>reject(new Error(t32("지원하지 않는 이미지 형식이에요.")));img.src=String(reader.result);};reader.readAsDataURL(file);
+    });
+  }
+  function coverDropMarkup(id){return `<div class="cover-upload-zone" id="${id}Drop" tabindex="0"><input id="${id}File" type="file" accept="image/*" hidden><div class="cover-upload-icon">⬆</div><b>${t32("내 표지 이미지 업로드")}</b><span>${t32("클릭해서 파일을 고르거나 이미지를 여기로 드래그하세요.")}</span><small>${t32("자동으로 압축해 이 기기와 계정 데이터에 저장합니다.")}</small></div>`;}
+  function bindDropZone(prefix,onData){
+    const zone=document.getElementById(`${prefix}Drop`),input=document.getElementById(`${prefix}File`);if(!zone||!input||zone.dataset.bound)return;zone.dataset.bound="1";
+    const choose=()=>input.click();zone.onclick=choose;zone.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();choose();}};
+    ["dragenter","dragover"].forEach(ev=>zone.addEventListener(ev,e=>{e.preventDefault();zone.classList.add("dragging");}));
+    ["dragleave","drop"].forEach(ev=>zone.addEventListener(ev,e=>{e.preventDefault();zone.classList.remove("dragging");}));
+    const handle=async file=>{try{zone.classList.add("loading");const data=await compressCoverFile(file);await onData(data);showToast(t32("내 표지 이미지를 적용했어요."),"success");}catch(err){showToast(err.message||t32("이미지 업로드에 실패했어요."),"error",5000);}finally{zone.classList.remove("loading");input.value="";}};
+    zone.addEventListener("drop",e=>handle(e.dataTransfer?.files?.[0]));input.onchange=()=>handle(input.files?.[0]);
+  }
+  function ensureCoverUploadUi(){
+    const addBox=document.querySelector("#addModal .modal-box");if(addBox&&!document.getElementById("addCoverUploadDrop")){
+      const anchor=document.getElementById("selectedBookEdition")||document.getElementById("fetchStatus");anchor?.insertAdjacentHTML("afterend",coverDropMarkup("addCoverUpload"));
+      bindDropZone("addCoverUpload",async data=>{lastFetchedCover=data;lastFetchedBookMeta={...(lastFetchedBookMeta||{}),source:"upload"};const sel=document.getElementById("selectedBookEdition");if(sel){sel.classList.remove("hidden");sel.innerHTML=`<span>${t32("내가 올린 표지")}</span><img class="uploaded-cover-preview" src="${data}" alt=""><small>${t32("책 정보는 아래에서 직접 입력하거나 검색 결과와 함께 사용할 수 있어요.")}</small>`;}});
+    }
+    const picker=document.querySelector("#editionPickerModal .edition-picker-box");if(picker&&!document.getElementById("editCoverUploadDrop")){
+      const host=document.getElementById("editionPickerResults");host?.insertAdjacentHTML("afterend",coverDropMarkup("editCoverUpload"));
+      bindDropZone("editCoverUpload",async data=>{const b=getBook();if(!b)return;await updateBook({coverImage:data,bookSource:"upload"});document.getElementById("editionPickerModal")?.classList.add("hidden");renderDetail();});
+    }
+  }
+
+  // ---------- Explicit login / signup modes ----------
+  function setEmailAuthMode(mode){
+    const modal=document.getElementById("emailAuthModal");if(!modal)return;
+    modal.dataset.authMode=mode;
+    let tabs=modal.querySelector("#emailAuthModeTabs");
+    if(!tabs){tabs=document.createElement("div");tabs.id="emailAuthModeTabs";tabs.className="auth-mode-tabs";tabs.innerHTML=`<button type="button" data-auth-mode="login">${t32("로그인")}</button><button type="button" data-auth-mode="signup">${t32("회원가입")}</button>`;const theme=modal.querySelector("#emailThemePicker");(theme||modal.querySelector("h1,h2,h3"))?.insertAdjacentElement("afterend",tabs);tabs.querySelectorAll("[data-auth-mode]").forEach(b=>b.onclick=()=>setEmailAuthMode(b.dataset.authMode));}
+    tabs.querySelectorAll("[data-auth-mode]").forEach(b=>b.classList.toggle("active",b.dataset.authMode===mode));
+    const confirm=document.getElementById("emailPasswordConfirmGroup");confirm?.classList.toggle("hidden",mode!=="signup");
+    const login=document.getElementById("emailLoginBtn"),signup=document.getElementById("emailSignUpBtn"),forgot=document.getElementById("forgotPasswordBtn");
+    if(login)login.classList.toggle("hidden",mode!=="login");if(signup){signup.classList.toggle("hidden",mode!=="signup");signup.textContent=t32("회원가입 완료");}if(forgot)forgot.classList.toggle("hidden",mode!=="login");
+    const title=modal.querySelector("h1,h2,h3");if(title)title.textContent=mode==="signup"?t32("회원가입"):t32("로그인");
+    const msg=document.getElementById("emailAuthMessage");if(msg)msg.textContent=mode==="signup"?t32("이메일과 비밀번호를 확인한 뒤 가입해 주세요."):"";
+    setTimeout(()=>document.getElementById("emailAuthEmail")?.focus(),30);
+  }
+  function openAuthMode(mode){
+    document.getElementById("emailAuthBtn")?.click();
+    setTimeout(()=>{setEmailAuthMode(mode);document.getElementById("emailAuthModal")?.classList.remove("hidden");},0);
+  }
+  function ensurePublicAuthDock(){
+    let dock=document.getElementById("publicAuthDock");if(!dock){dock=document.createElement("div");dock.id="publicAuthDock";dock.className="public-auth-dock sans";dock.innerHTML=`<button type="button" id="publicLoginBtn">${t32("로그인")}</button><button type="button" id="publicSignupBtn" class="primary">${t32("회원가입")}</button>`;document.body.appendChild(dock);dock.querySelector("#publicLoginBtn").onclick=()=>openAuthMode("login");dock.querySelector("#publicSignupBtn").onclick=()=>openAuthMode("signup");}
+    supabaseClient.auth.getSession().then(({data})=>dock.classList.toggle("hidden",!!data.session));return dock;
+  }
+  function ensureAuthGateClarity(){
+    const gate=document.getElementById("authGate");if(!gate)return;
+    const email=document.getElementById("authGateEmailBtn");if(email){email.textContent=t32("로그인");email.onclick=e=>{e.preventDefault();openAuthMode("login");};}
+    if(!document.getElementById("authGateSignupBtn")){
+      const btn=document.createElement("button");btn.id="authGateSignupBtn";btn.type="button";btn.className="auth-gate-signup-btn";btn.textContent=t32("회원가입");btn.onclick=()=>openAuthMode("signup");email?.insertAdjacentElement("afterend",btn);
+    }
+  }
+
+  // ---------- Weather-aware background (opt-in; rounded coordinates only) ----------
+  function weatherEnabled(){try{return localStorage.getItem(WEATHER_PREF_KEY)==="1";}catch(_){return false;}}
+  function setWeatherEnabled(v){try{localStorage.setItem(WEATHER_PREF_KEY,v?"1":"0");}catch(_){}if(!v)clearWeatherBackdrop();else activateWeatherBackground(true);}
+  function ensureWeatherBackdrop(){let el=document.getElementById("weatherBackdrop");if(!el){el=document.createElement("div");el.id="weatherBackdrop";el.className="weather-backdrop";el.setAttribute("aria-hidden","true");document.body.prepend(el);}return el;}
+  function clearWeatherBackdrop(){const el=ensureWeatherBackdrop();el.className="weather-backdrop";el.innerHTML="";document.documentElement.removeAttribute("data-weather");}
+  function weatherKind(code,temp,isDay){code=Number(code);if([95,96,97,99].includes(code))return"storm";if([71,73,75,77,85,86].includes(code))return"snow";if([51,53,55,56,57,61,63,65,66,67,80,81,82].includes(code))return"rain";if([45,48].includes(code))return"fog";if(code===3)return"cloudy";if([0,1,2].includes(code)&&Number(isDay)===1&&Number(temp)>=16)return"sunny";return Number(isDay)===0?"clear-night":"clear";}
+  function applyWeather(w){const kind=weatherKind(w.weather_code,w.temperature_2m,w.is_day);const el=ensureWeatherBackdrop();el.className=`weather-backdrop weather-${kind}`;document.documentElement.dataset.weather=kind;el.innerHTML=`<span class="weather-label">${kind==="snow"?"❄":kind==="rain"?"☔":kind==="storm"?"⚡":kind==="sunny"?"☀":""}</span>`;}
+  async function fetchWeatherAt(lat,lon){const rlat=Number(lat).toFixed(2),rlon=Number(lon).toFixed(2);const url=`https://api.open-meteo.com/v1/forecast?latitude=${rlat}&longitude=${rlon}&current=temperature_2m,weather_code,is_day,precipitation,rain,snowfall,cloud_cover&timezone=auto&forecast_days=1`;const json=await fetchJson(url,9000);const payload={...json.current,lat:rlat,lon:rlon,at:Date.now()};try{localStorage.setItem(WEATHER_CACHE_KEY,JSON.stringify(payload));}catch(_){}applyWeather(payload);return payload;}
+  function requestGeoWeather(){return new Promise((resolve,reject)=>{if(!navigator.geolocation)return reject(new Error(t32("이 기기에서 위치 기능을 사용할 수 없어요.")));navigator.geolocation.getCurrentPosition(async pos=>{try{resolve(await fetchWeatherAt(pos.coords.latitude,pos.coords.longitude));}catch(e){reject(e);}},()=>reject(new Error(t32("위치 권한이 필요해요. 브라우저에서 위치 접근을 허용해 주세요."))),{enableHighAccuracy:false,timeout:9000,maximumAge:3600000});});}
+  async function activateWeatherBackground(forceLocation=false){if(!weatherEnabled())return clearWeatherBackdrop();let cache=null;try{cache=JSON.parse(localStorage.getItem(WEATHER_CACHE_KEY)||"null");}catch(_){}if(!forceLocation&&cache?.lat&&cache?.lon){try{await fetchWeatherAt(cache.lat,cache.lon);return;}catch(_){if(Date.now()-(cache.at||0)<6*3600000){applyWeather(cache);return;}}}try{await requestGeoWeather();}catch(e){showToast(e.message||t32("날씨 배경을 불러오지 못했어요."),"error",5000);}}
+  function ensureWeatherSettings(){
+    const modal=document.getElementById("uxSettingsModal");if(modal&&!document.getElementById("uxWeatherSetting")){
+      const actions=modal.querySelector(".ux-settings-actions");const box=document.createElement("div");box.id="uxWeatherSetting";box.className="ux-setting-group weather-setting";box.innerHTML=`<label class="ux-setting-toggle"><input id="uxWeatherBackground" type="checkbox" ${weatherEnabled()?"checked":""}><span><b>🌦️ ${t32("현재 날씨 배경")}</b><small>${t32("위치 권한을 허용하면 비·눈·맑음 등 현재 날씨를 배경에 은은하게 반영해요.")}</small></span></label><button type="button" class="secondary" id="uxWeatherRefresh">${t32("현재 위치로 날씨 새로고침")}</button><p class="ux-setting-help">${t32("정확한 위치는 저장하지 않고 약 1km 단위로 둥글린 좌표만 날씨 조회에 사용합니다.")}</p>`;actions?.insertAdjacentElement("beforebegin",box);box.querySelector("#uxWeatherBackground").onchange=async e=>{setWeatherEnabled(e.target.checked);if(e.target.checked)await activateWeatherBackground(true);};box.querySelector("#uxWeatherRefresh").onclick=async()=>{setWeatherEnabled(true);box.querySelector("#uxWeatherBackground").checked=true;await activateWeatherBackground(true);};
+    }
+    const pop=document.getElementById("publicThemePopover");if(pop&&!document.getElementById("publicWeatherToggle")){const b=document.createElement("button");b.id="publicWeatherToggle";b.type="button";b.className="public-weather-toggle";b.textContent=`🌦️ ${t32("날씨 배경")}`;b.onclick=async e=>{e.stopPropagation();setWeatherEnabled(!weatherEnabled());b.classList.toggle("active",weatherEnabled());if(weatherEnabled())await activateWeatherBackground(true);};b.classList.toggle("active",weatherEnabled());pop.appendChild(b);}
+  }
+
+  // ---------- Goal-selected primary visualization ----------
+  function effectiveChart(r){const g=ensureRoutineGoalShape(r);if(g.chartType&&g.chartType!=="auto")return g.chartType;if(r.kind==="time"||r.kind==="number")return"line";if(r.kind==="note")return"grid";return"weekly";}
+  function chartTitle(type){return t32(CHART_LABELS[type]||CHART_LABELS.auto);}
+  function goalSeries32(r,view){
+    const goal=Math.max(1,ensureRoutineGoalShape(r).weeklyTarget||1),now=new Date();now.setHours(0,0,0,0);
+    if(view==="month"){const target=Math.max(1,Math.round(goal*52/12));return Array.from({length:12},(_,m)=>({label:String(m+1),value:routineSuccessCountBetween(r,new Date(now.getFullYear(),m,1),new Date(now.getFullYear(),m+1,0)),target}));}
+    const base=startOfWeekMonday(now),items=[];for(let off=7;off>=0;off--){const s=new Date(base);s.setDate(s.getDate()-off*7);const e=new Date(s);e.setDate(e.getDate()+6);items.push({label:`${s.getMonth()+1}/${s.getDate()}`,value:routineSuccessCountBetween(r,s,e),target:goal});}return items;
+  }
+  function bars32(items){const max=Math.max(1,...items.flatMap(x=>[Number(x.value)||0,Number(x.target)||0]));return `<div class="goal-viz-chart">${items.map(it=>{const vp=Math.min(100,(Number(it.value)||0)/max*100),tp=Math.min(100,(Number(it.target)||0)/max*100);return `<div class="goal-viz-col ${(it.value>=it.target)?"achieved":""}"><div class="goal-viz-value">${it.value}</div><div class="goal-viz-track"><div class="goal-viz-fill" style="height:${vp}%"></div><span class="goal-viz-target" style="bottom:${tp}%"></span></div><div class="goal-viz-label">${escapeHtml(it.label)}</div></div>`;}).join("")}</div>`;}
+  function line32(items){const width=720,height=220,p={l:44,r:20,t:18,b:36};if(!items.length)return"";const max=Math.max(1,...items.flatMap(x=>[Number(x.value)||0,Number(x.target)||0]));const x=i=>items.length===1?(p.l+(width-p.l-p.r)/2):p.l+i/(items.length-1)*(width-p.l-p.r),y=v=>height-p.b-(Number(v||0)/max)*(height-p.t-p.b);const actual=items.map((it,i)=>`${x(i)},${y(it.value)}`).join(" "),target=items.map((it,i)=>`${x(i)},${y(it.target)}`).join(" ");return `<div class="count-trend-wrap"><svg class="count-trend-svg" viewBox="0 0 ${width} ${height}"><polyline points="${target}" class="count-target-line"></polyline><polyline points="${actual}" class="wake-line count-trend-line"></polyline>${items.map((it,i)=>`<circle cx="${x(i)}" cy="${y(it.value)}" r="4" class="wake-point"><title>${escapeHtml(it.label)} · ${it.value}</title></circle><text x="${x(i)}" y="${height-10}" text-anchor="middle" class="count-trend-label">${escapeHtml(it.label)}</text>`).join("")}</svg></div>`;}
+  function renderPreferredGoalChart(r){
+    const screen=document.getElementById("bridgeScreen");if(!screen||screen.classList.contains("hidden")||!r)return;
+    let panel=document.getElementById("preferredGoalChartPanel");if(!panel){panel=document.createElement("section");panel.id="preferredGoalChartPanel";panel.className="reward-card preferred-goal-chart";document.getElementById("bridgeGoalCard")?.insertAdjacentElement("afterend",panel);}
+    const type=effectiveChart(r);let body="";
+    if(type==="grid") body=`<div class="heatmap-grid mini-heatmap preferred-mini-grid">${routineMiniHeatmapHtml(r,84)}</div><div class="rc-note">${t32("최근 12주를 월요일부터 일요일 순서로 보여줘요.")}</div>`;
+    else if(type==="monthly")body=bars32(goalSeries32(r,"month"));
+    else if(type==="line")body=line32(goalSeries32(r,"week"));
+    else body=bars32(goalSeries32(r,"week"));
+    panel.innerHTML=`<div class="rc-head"><div><h3>${t32("내가 고른 그래프")} · ${chartTitle(type)}</h3><span class="rc-sub">${t32("목표 수정에서 언제든 그래프 방식을 바꿀 수 있어요.")}</span></div><button type="button" class="secondary" id="changeGoalChartBtn">${t32("그래프 변경")}</button></div>${body}`;
+    panel.querySelector("#changeGoalChartBtn").onclick=()=>openGoalSetup(r.id,3);
+    document.querySelector("#bridgeScreen .mini-heatmap-wrap")?.classList.toggle("chart-redundant",type==="grid");
+  }
+
+  // ---------- Refresh derived views immediately after every successful edit ----------
+  if(typeof saveData==="function"){
+    const baseSave32=saveData;
+    saveData=async function(...args){const ok=await baseSave32(...args);if(ok){requestAnimationFrame(()=>{try{renderMboOverview?.();renderTodayDashboard?.();normalizeWeekdayRails();if(!document.getElementById("library")?.classList.contains("hidden")){renderContrib?.();renderStats?.();}}catch(e){console.warn("derived refresh skipped",e);}});}return ok;};
+  }
+  if(typeof renderBridge==="function"){
+    const baseBridge32=renderBridge;renderBridge=function(id,...args){const out=baseBridge32(id,...args);requestAnimationFrame(()=>{const r=getRoutine(id);renderPreferredGoalChart(r);normalizeWeekdayRails();});return out;};
+  }
+  if(typeof renderMboOverview==="function"){
+    const baseOverview32=renderMboOverview;renderMboOverview=function(...args){const out=baseOverview32(...args);requestAnimationFrame(normalizeWeekdayRails);return out;};
+  }
+  if(typeof renderContrib==="function"){
+    const baseContrib32=renderContrib;renderContrib=function(...args){const out=baseContrib32(...args);requestAnimationFrame(normalizeWeekdayRails);return out;};
+  }
+  if(typeof renderRoutineYearGrid==="function"){
+    const baseYear32=renderRoutineYearGrid;renderRoutineYearGrid=function(...args){const out=baseYear32(...args);requestAnimationFrame(normalizeWeekdayRails);return out;};
+  }
+
+  function init32(){
+    ensurePublicAuthDock();ensureAuthGateClarity();ensureCoverUploadUi();normalizeWeekdayRails();ensureWeatherSettings();if(weatherEnabled())activateWeatherBackground(false);
+    const obs=new MutationObserver(()=>{ensureCoverUploadUi();ensureWeatherSettings();normalizeWeekdayRails();});obs.observe(document.body,{subtree:true,childList:true});
+    supabaseClient.auth.onAuthStateChange((_e,session)=>{document.getElementById("publicAuthDock")?.classList.toggle("hidden",!!session);});
+    window.addEventListener("mbo-language-change",()=>setTimeout(()=>{document.getElementById("publicAuthDock")?.remove();ensurePublicAuthDock();ensureAuthGateClarity();normalizeWeekdayRails();},40));
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init32,{once:true});else init32();
 })();
