@@ -4019,23 +4019,31 @@ body.ux-settings-open{
   border-color:var(--cloth);
   color:var(--paper);
 }
-body.auth-locked .public-auth-dock{display:flex !important;}
+/* 로그인/회원가입 전용 화면에서는 왼쪽 위 중복 인증 버튼을 숨긴다. */
+body.auth-locked .public-auth-dock{display:none !important;}
+
+/* 중앙 인증 버튼은 모두 같은 폭과 톤으로 정렬한다. */
+body.auth-locked #authGate .auth-gate-login-btn,
+body.auth-locked #authGate .auth-gate-signup-btn,
+body.auth-locked #authGate #authGateGithubBtn{
+  display:block !important;
+  width:100% !important;
+  max-width:none !important;
+  min-width:0 !important;
+  min-height:54px !important;
+  margin:10px 0 0 !important;
+  border-radius:10px !important;
+  box-sizing:border-box !important;
+}
 body.auth-locked #authGate .auth-gate-login-btn,
 body.auth-locked #authGate .auth-gate-signup-btn{
-  min-width:128px;
-  min-height:46px;
-  border-radius:10px;
-  margin-top:8px;
-}
-body.auth-locked #authGate .auth-gate-login-btn{
   background:var(--card) !important;
   color:var(--ink) !important;
   border:1px solid var(--line-strong) !important;
 }
-body.auth-locked #authGate .auth-gate-signup-btn{
-  background:var(--cloth) !important;
-  color:var(--paper) !important;
-  border:1px solid var(--cloth) !important;
+body.auth-locked #authGate .auth-gate-login-btn:hover,
+body.auth-locked #authGate .auth-gate-signup-btn:hover{
+  background:var(--paper-dim) !important;
 }
 .book-edition-cover{
   min-height:126px;
