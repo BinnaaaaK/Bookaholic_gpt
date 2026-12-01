@@ -5494,3 +5494,169 @@ document
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init32,{once:true});else init32();
 })();
+
+
+/* ==========================================================================
+   Bookaholic 034: verified covers + persistent top auth status
+   ========================================================================== */
+(() => {
+  const t34=(s)=>{try{return typeof tr==="function"?tr(s):s;}catch(_){return s;}};
+
+  // ---------- Covers: only call a cover "available" after the browser loads it ----------
+  const originalCandidateCoverSources034 = candidateCoverSources;
+  const originalSearchBookCandidates034 = searchBookCandidates;
+
+  function probeCover034(url, timeoutMs=4500){
+    return new Promise(resolve=>{
+      if(!url) return resolve(false);
+      const img=new Image();
+      let done=false;
+      const finish=ok=>{if(done)return;done=true;clearTimeout(timer);img.onload=null;img.onerror=null;resolve(!!ok);};
+      const timer=setTimeout(()=>finish(false),timeoutMs);
+      img.onload=()=>finish((img.naturalWidth||0)>=24 && (img.naturalHeight||0)>=32);
+      img.onerror=()=>finish(false);
+      img.referrerPolicy="no-referrer";
+      img.src=url;
+    });
+  }
+
+  async function googleCoverCandidates034(c){
+    const urls=[];
+    const push=u=>{u=normalizeCoverUrl(u);if(u&&!urls.includes(u))urls.push(u);};
+    const isbn=String(c?.isbn13||c?.isbn10||c?.isbn||"").replace(/[^0-9Xx]/g,"");
+    const title=String(c?.title||"").trim();
+    const author=String(c?.author||"").split(",")[0].trim();
+    const queries=[];
+    if(isbn)queries.push(`isbn:${isbn}`);
+    if(title&&author)queries.push(`intitle:${title} inauthor:${author}`);
+    if(title)queries.push(`intitle:${title}`);
+    for(const q of queries.slice(0,3)){
+      try{
+        const endpoint=`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=12&printType=books&projection=full`;
+        const ctrl=new AbortController();const tm=setTimeout(()=>ctrl.abort(),5500);
+        const res=await fetch(endpoint,{signal:ctrl.signal,mode:"cors",cache:"no-store"});clearTimeout(tm);
+        if(!res.ok)continue;
+        const json=await res.json();
+        for(const item of (json.items||[])){
+          const gc=googleCandidate(item);
+          for(const u of originalCandidateCoverSources034(gc))push(u);
+        }
+      }catch(_){}
+      if(urls.length>=8)break;
+    }
+    return urls.slice(0,10);
+  }
+
+  async function verifyCandidate034(c){
+    const base=originalCandidateCoverSources034(c);
+    const targeted=await googleCoverCandidates034(c);
+    const all=[...new Set([...base,...targeted].filter(Boolean))].slice(0,14);
+    const verified=[];
+    // Try sequentially to reduce cover-service bursts / rate-limit pressure.
+    for(const u of all){
+      if(await probeCover034(u)){verified.push(u);if(verified.length>=3)break;}
+    }
+    c.__coverChecked=true;
+    c.__verifiedCoverSources=verified;
+    if(verified[0])c.cover=verified[0];
+    return c;
+  }
+
+  async function mapLimit034(items, limit, fn){
+    const out=new Array(items.length);let cursor=0;
+    async function worker(){while(true){const i=cursor++;if(i>=items.length)return;out[i]=await fn(items[i],i);}}
+    await Promise.all(Array.from({length:Math.min(limit,items.length)},worker));
+    return out;
+  }
+
+  searchBookCandidates=async function(query){
+    const list=await originalSearchBookCandidates034(query);
+    if(!list.length)return list;
+    // Verify the most relevant results first. Remaining results still render as metadata-only editions.
+    const head=list.slice(0,14), tail=list.slice(14);
+    const checked=await mapLimit034(head,3,verifyCandidate034);
+    checked.sort((a,b)=>Number((b.__verifiedCoverSources||[]).length>0)-Number((a.__verifiedCoverSources||[]).length>0));
+    return [...checked,...tail].slice(0,60);
+  };
+
+  candidateCoverSources=function(c){
+    if(c?.__coverChecked)return Array.isArray(c.__verifiedCoverSources)?c.__verifiedCoverSources:[];
+    return originalCandidateCoverSources034(c);
+  };
+
+  // Search-status text must count covers that actually loaded, not hypothetical URLs.
+  function patchEditionSearchStatus034(){
+    const modal=document.getElementById("editionPickerModal");
+    const search=modal?.querySelector("#editionPickerSearch");
+    const input=modal?.querySelector("#editionPickerQuery");
+    const status=modal?.querySelector("#editionPickerStatus");
+    if(!search||!input||!status||search.dataset.verified034)return;
+    search.dataset.verified034="1";
+    const doVerifiedSearch=async()=>{
+      const q=input.value.trim();if(!q)return;
+      status.textContent=t34("판본과 실제 표지를 확인하는 중…");
+      try{
+        const arr=await searchBookCandidates(q);window.__editionCandidates=arr;
+        renderBookSearchResults(arr,"editionPickerResults","edit");
+        const verified=arr.filter(x=>candidateCoverSources(x).length).length;
+        status.textContent=arr.length?`${arr.length}${t34("개의 판본을 찾았어요.")} · ${verified}${t34("개는 실제 표지를 확인했어요.")}`:t34("검색 결과가 없어요.");
+      }catch(err){console.error("verified edition search failed",err);status.textContent=t34("표지 검색 연결에 실패했어요. 잠시 뒤 다시 시도해 주세요.");}
+    };
+    search.onclick=doVerifiedSearch;
+    input.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();doVerifiedSearch();}};
+  }
+
+  // ---------- Top auth status: always present, before and after login ----------
+  function shortUser034(user){
+    const email=String(user?.email||"").trim();
+    const name=String(user?.user_metadata?.name||user?.user_metadata?.full_name||"").trim();
+    if(name)return name;
+    if(!email)return t34("계정");
+    return email.length>28?email.slice(0,25)+"…":email;
+  }
+  function wireLogout034(btn){
+    if(!btn)return;
+    btn.onclick=async()=>{
+      btn.disabled=true;
+      try{await supabaseClient.auth.signOut();}catch(e){console.error(e);showToast?.(t34("로그아웃에 실패했어요."),"error");}
+      finally{btn.disabled=false;}
+    };
+  }
+  function updateTopAuth034(session){
+    let dock=document.getElementById("publicAuthDock");
+    if(!dock){dock=document.createElement("div");dock.id="publicAuthDock";dock.className="public-auth-dock sans";document.body.appendChild(dock);}
+    dock.classList.remove("hidden");
+    if(session?.user){
+      dock.dataset.state="signed-in";
+      dock.innerHTML=`<span class="public-auth-user" title="${escapeAttr(session.user.email||"")}">● ${escapeHtml(shortUser034(session.user))}</span><button type="button" id="publicLogoutBtn">${t34("로그아웃")}</button>`;
+      wireLogout034(dock.querySelector("#publicLogoutBtn"));
+    }else{
+      dock.dataset.state="signed-out";
+      dock.innerHTML=`<button type="button" id="publicLoginBtn">${t34("로그인")}</button><button type="button" id="publicSignupBtn">${t34("회원가입")}</button>`;
+      dock.querySelector("#publicLoginBtn").onclick=()=>openAuthMode("login");
+      dock.querySelector("#publicSignupBtn").onclick=()=>openAuthMode("signup");
+    }
+  }
+  function syncTopAuth034(){supabaseClient.auth.getSession().then(({data})=>updateTopAuth034(data.session)).catch(()=>updateTopAuth034(null));}
+
+  function equalizeAuthGate034(){
+    const gate=document.getElementById("authGate");if(!gate)return;
+    const login=document.getElementById("authGateEmailBtn");
+    const signup=document.getElementById("authGateSignupBtn");
+    if(login){login.textContent=t34("로그인");login.classList.add("auth-equal-btn");}
+    if(signup){signup.textContent=t34("회원가입");signup.classList.add("auth-equal-btn");}
+    if(login&&signup&&!login.parentElement?.classList.contains("auth-primary-row-034")){
+      const row=document.createElement("div");row.className="auth-primary-row-034";
+      login.parentNode.insertBefore(row,login);row.append(login,signup);
+    }
+  }
+
+  function init034(){
+    patchEditionSearchStatus034();equalizeAuthGate034();syncTopAuth034();
+    const obs=new MutationObserver(()=>{patchEditionSearchStatus034();equalizeAuthGate034();});
+    obs.observe(document.body,{subtree:true,childList:true});
+    supabaseClient.auth.onAuthStateChange((_event,session)=>setTimeout(()=>updateTopAuth034(session),0));
+    window.addEventListener("mbo-language-change",()=>setTimeout(()=>{equalizeAuthGate034();syncTopAuth034();},60));
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init034,{once:true});else init034();
+})();
