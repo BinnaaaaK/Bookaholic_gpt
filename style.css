@@ -4114,4 +4114,62 @@ body.auth-locked #authGate .auth-gate-signup-btn:hover{
   }
 }
 
-  
+/* ==========================================================================\n   Bookaholic 040 — auth/control placement cleanup\n   - Auth gate: hide duplicate account/login controls\n   - Logged in: Account + Logout fixed at top-left\n   - Right side reserved for language + theme only\n   ========================================================================== */
+
+/* Logged-in account controls live on the top-left. */
+.account-dock{
+  position:fixed !important;
+  top:max(14px, env(safe-area-inset-top)) !important;
+  left:max(14px, env(safe-area-inset-left)) !important;
+  right:auto !important;
+  bottom:auto !important;
+  display:flex !important;
+  align-items:center !important;
+  gap:7px !important;
+  z-index:32100 !important;
+}
+
+/* Account popup should open from the left-side dock. */
+.account-dock-menu{
+  left:0 !important;
+  right:auto !important;
+}
+
+/* The authentication landing screen already contains Login / GitHub / Sign up.\n   Do not repeat auth/account controls in the corners. */
+body.auth-locked .account-dock,
+body.auth-locked .public-auth-dock,
+body:has(#authGate:not(.hidden)) .account-dock,
+body:has(#authGate:not(.hidden)) .public-auth-dock{
+  display:none !important;
+}
+
+/* Keep language/theme controls on the top-right only. */
+.global-language-picker{
+  right:max(14px, env(safe-area-inset-right)) !important;
+  left:auto !important;
+}
+#publicThemePicker,
+.public-theme-picker{
+  right:max(14px, env(safe-area-inset-right)) !important;
+  left:auto !important;
+}
+
+/* Mobile follows the same left/right rule; do not move Account to the bottom. */
+@media(max-width:700px){
+  .account-dock{
+    top:max(8px, env(safe-area-inset-top)) !important;
+    left:max(8px, env(safe-area-inset-left)) !important;
+    right:auto !important;
+    bottom:auto !important;
+  }
+  .account-dock-menu{
+    top:48px !important;
+    bottom:auto !important;
+    left:0 !important;
+    right:auto !important;
+  }
+  .global-language-picker{
+    top:max(8px, env(safe-area-inset-top)) !important;
+    right:max(8px, env(safe-area-inset-right)) !important;
+  }
+}
