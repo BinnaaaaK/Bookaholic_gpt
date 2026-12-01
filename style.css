@@ -4072,3 +4072,46 @@ body.auth-locked #authGate .auth-gate-signup-btn:hover{
     font-size:11.5px;
   }
 }
+
+
+/* ==========================================================================
+   Bookaholic 039 — persistent quick logout beside Account
+   ========================================================================== */
+.account-dock{
+  display:flex !important;
+  align-items:center !important;
+  gap:7px !important;
+}
+.account-quick-logout{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  min-height:40px;
+  padding:8px 13px;
+  border:1px solid var(--line);
+  border-radius:999px;
+  background:rgba(36,44,53,.92);
+  color:var(--ink);
+  box-shadow:var(--shadow-md);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+  font:650 12px/1.2 "Avenir Next","Segoe UI","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+}
+.account-quick-logout:hover{
+  background:var(--paper-dim);
+  border-color:var(--line-strong);
+}
+@media(max-width:700px){
+  .account-dock{
+    top:calc(max(8px, env(safe-area-inset-top)) + 50px) !important;
+    right:10px !important;
+    bottom:auto !important;
+  }
+  .account-quick-logout{
+    min-height:36px;
+    padding:7px 10px;
+    font-size:11px;
+  }
+}
+
+  
