@@ -5412,25 +5412,9 @@ document
     document.getElementById("emailAuthBtn")?.click();
     setTimeout(()=>{setEmailAuthMode(mode);document.getElementById("emailAuthModal")?.classList.remove("hidden");},0);
   }
-  function renderPublicAuthDock(session){
-    const dock=document.getElementById("publicAuthDock");
-    if(!dock)return;
-    dock.classList.remove("hidden");
-    if(session?.user){
-      const label=session.user.email||t32("계정");
-      dock.innerHTML=`<span class="public-auth-user" title="${escapeAttr(label)}">${escapeHtml(label)}</span><button type="button" id="publicLogoutBtn" aria-label="${t32("로그아웃")}">${t32("로그아웃")}</button>`;
-      dock.querySelector("#publicLogoutBtn").onclick=async()=>{try{await supabaseClient.auth.signOut();}catch(e){console.error(e);}};
-    }else{
-      dock.innerHTML=`<button type="button" id="publicLoginBtn" aria-label="${t32("로그인")}">${t32("로그인")}</button><button type="button" id="publicSignupBtn" aria-label="${t32("회원가입")}">${t32("회원가입")}</button>`;
-      dock.querySelector("#publicLoginBtn").onclick=()=>openAuthMode("login");
-      dock.querySelector("#publicSignupBtn").onclick=()=>openAuthMode("signup");
-    }
-  }
   function ensurePublicAuthDock(){
-    let dock=document.getElementById("publicAuthDock");
-    if(!dock){dock=document.createElement("div");dock.id="publicAuthDock";dock.className="public-auth-dock sans";document.body.appendChild(dock);}
-    supabaseClient.auth.getSession().then(({data})=>renderPublicAuthDock(data.session)).catch(()=>renderPublicAuthDock(null));
-    return dock;
+    let dock=document.getElementById("publicAuthDock");if(!dock){dock=document.createElement("div");dock.id="publicAuthDock";dock.className="public-auth-dock sans";dock.innerHTML=`<button type="button" id="publicLoginBtn" aria-label="${t32("로그인")}">${t32("로그인")}</button><button type="button" id="publicSignupBtn" class="primary" aria-label="${t32("회원가입")}">${t32("회원가입")}</button>`;document.body.appendChild(dock);dock.querySelector("#publicLoginBtn").onclick=()=>openAuthMode("login");dock.querySelector("#publicSignupBtn").onclick=()=>openAuthMode("signup");}
+    supabaseClient.auth.getSession().then(({data})=>dock.classList.toggle("hidden",!!data.session));return dock;
   }
   function ensureAuthGateClarity(){
     const gate=document.getElementById("authGate");if(!gate)return;
@@ -5503,35 +5487,10 @@ document
   }
 
   function init32(){
-    ensurePublicAuthDock();
-    ensureAuthGateClarity();
-    ensureCoverUploadUi();
-    normalizeWeekdayRails();
-    ensureWeatherSettings();
-    if(weatherEnabled())activateWeatherBackground(false);
-
-    // 036 stability: no document-wide MutationObserver here.
-    // Dynamic UI is patched only when its own screen/modal opens.
-    if(typeof openAddModal==="function" && !openAddModal.__cover036){
-      const baseOpenAdd036=openAddModal;
-      const wrapped=function(...args){const out=baseOpenAdd036(...args);setTimeout(ensureCoverUploadUi,0);return out;};
-      wrapped.__cover036=true;
-      openAddModal=wrapped;
-    }
-    if(typeof window.openEditionPickerForBook==="function" && !window.openEditionPickerForBook.__cover036){
-      const baseOpenEdition036=window.openEditionPickerForBook;
-      const wrapped=function(...args){const out=baseOpenEdition036(...args);setTimeout(ensureCoverUploadUi,0);return out;};
-      wrapped.__cover036=true;
-      window.openEditionPickerForBook=wrapped;
-    }
-
-    supabaseClient.auth.onAuthStateChange((_e,session)=>renderPublicAuthDock(session));
-    window.addEventListener("mbo-language-change",()=>setTimeout(()=>{
-      renderPublicAuthDock(null);
-      supabaseClient.auth.getSession().then(({data})=>renderPublicAuthDock(data.session)).catch(()=>{});
-      ensureAuthGateClarity();
-      normalizeWeekdayRails();
-    },40));
+    ensurePublicAuthDock();ensureAuthGateClarity();ensureCoverUploadUi();normalizeWeekdayRails();ensureWeatherSettings();if(weatherEnabled())activateWeatherBackground(false);
+    const obs=new MutationObserver(()=>{ensureCoverUploadUi();ensureWeatherSettings();normalizeWeekdayRails();});obs.observe(document.body,{subtree:true,childList:true});
+    supabaseClient.auth.onAuthStateChange((_e,session)=>{document.getElementById("publicAuthDock")?.classList.toggle("hidden",!!session);});
+    window.addEventListener("mbo-language-change",()=>setTimeout(()=>{document.getElementById("publicAuthDock")?.remove();ensurePublicAuthDock();ensureAuthGateClarity();normalizeWeekdayRails();},40));
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init32,{once:true});else init32();
 })();
