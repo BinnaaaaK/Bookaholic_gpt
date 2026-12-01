@@ -3987,3 +3987,80 @@ body.ux-settings-open{
 .weather-setting .secondary{width:100%;margin-top:7px}.public-weather-toggle{width:100%;margin-top:10px;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--paper-dim);color:var(--ink);font-size:11px}.public-weather-toggle.active{border-color:var(--cloth);background:var(--cloth-bg);font-weight:800}.weather-backdrop{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;opacity:.72}.weather-backdrop::before,.weather-backdrop::after{content:"";position:absolute;inset:-20%}.weather-sunny::before{background:radial-gradient(circle at 78% 14%,rgba(255,213,112,.30),transparent 22%),linear-gradient(160deg,rgba(255,229,171,.10),transparent 55%)}.weather-clear::before{background:linear-gradient(165deg,rgba(114,181,222,.09),transparent 52%)}.weather-clear-night::before{background:radial-gradient(circle at 78% 12%,rgba(196,214,255,.12),transparent 12%),radial-gradient(circle at 25% 30%,rgba(255,255,255,.12) 0 1px,transparent 1.5px);background-size:auto,90px 90px}.weather-cloudy::before{background:radial-gradient(ellipse at 20% 15%,rgba(180,192,204,.12),transparent 28%),radial-gradient(ellipse at 75% 25%,rgba(160,174,188,.12),transparent 30%)}.weather-fog::before{background:repeating-linear-gradient(0deg,rgba(195,202,208,.07) 0 12px,transparent 12px 42px);filter:blur(10px)}.weather-rain::before,.weather-storm::before{background:repeating-linear-gradient(105deg,transparent 0 18px,rgba(144,188,216,.17) 19px 20px,transparent 21px 39px);animation:weatherRain 1.1s linear infinite}.weather-storm::after{background:radial-gradient(circle at 70% 18%,rgba(227,233,255,.16),transparent 9%);animation:weatherFlash 5s ease-in-out infinite}.weather-snow::before{background-image:radial-gradient(circle,rgba(255,255,255,.55) 0 2px,transparent 2.5px),radial-gradient(circle,rgba(255,255,255,.35) 0 1px,transparent 1.5px);background-size:70px 70px,43px 43px;background-position:0 0,20px 15px;animation:weatherSnow 9s linear infinite}.weather-label{position:absolute;right:18px;bottom:18px;font-size:22px;opacity:.35}@keyframes weatherRain{to{transform:translate(-36px,80px)}}@keyframes weatherSnow{to{transform:translate(15px,70px)}}@keyframes weatherFlash{0%,88%,100%{opacity:0}90%{opacity:.7}92%{opacity:.05}94%{opacity:.45}}
 @media(prefers-reduced-motion:reduce){.weather-rain::before,.weather-storm::before,.weather-storm::after,.weather-snow::before{animation:none!important}}
 @media(max-width:700px){.public-auth-dock{top:92px;right:8px}.public-auth-dock button{min-height:34px;padding:6px 9px;font-size:11px}.cover-upload-zone{padding:14px 10px}.preferred-goal-chart .goal-viz-chart{height:150px}}
+
+
+/* ==========================================================================
+   033 — reliable cover fallbacks + unmistakable public auth
+   ========================================================================== */
+.public-auth-dock{
+  top:max(14px, env(safe-area-inset-top)) !important;
+  left:max(14px, env(safe-area-inset-left)) !important;
+  right:auto !important;
+  z-index:32050 !important;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.public-auth-dock button{
+  min-height:42px;
+  padding:9px 15px;
+  border-radius:999px;
+  font-size:12.5px;
+  font-weight:800;
+  box-shadow:0 8px 28px rgba(0,0,0,.26);
+}
+.public-auth-dock #publicLoginBtn{
+  background:color-mix(in srgb,var(--card) 94%,transparent);
+  color:var(--ink);
+  border-color:var(--line-strong);
+}
+.public-auth-dock #publicSignupBtn{
+  background:var(--cloth);
+  border-color:var(--cloth);
+  color:var(--paper);
+}
+body.auth-locked .public-auth-dock{display:flex !important;}
+body.auth-locked #authGate .auth-gate-login-btn,
+body.auth-locked #authGate .auth-gate-signup-btn{
+  min-width:128px;
+  min-height:46px;
+  border-radius:10px;
+  margin-top:8px;
+}
+body.auth-locked #authGate .auth-gate-login-btn{
+  background:var(--card) !important;
+  color:var(--ink) !important;
+  border:1px solid var(--line-strong) !important;
+}
+body.auth-locked #authGate .auth-gate-signup-btn{
+  background:var(--cloth) !important;
+  color:var(--paper) !important;
+  border:1px solid var(--cloth) !important;
+}
+.book-edition-cover{
+  min-height:126px;
+  background:color-mix(in srgb,var(--paper-dim) 88%,var(--card));
+}
+.book-edition-cover img{
+  width:100%;
+  height:100%;
+  min-height:126px;
+  object-fit:contain;
+  background:rgba(255,255,255,.035);
+}
+.book-edition-cover.cover-missing{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+@media(max-width:700px){
+  .public-auth-dock{
+    top:max(8px, env(safe-area-inset-top)) !important;
+    left:max(8px, env(safe-area-inset-left)) !important;
+  }
+  .public-auth-dock button{
+    min-height:38px;
+    padding:7px 11px;
+    font-size:11.5px;
+  }
+}
