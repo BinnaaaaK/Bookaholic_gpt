@@ -2143,15 +2143,56 @@ async function searchBookCandidates(query){
 function bookCandidateMeta(c){
   return [c.author,c.publisher,c.publishedDate,c.pages?`${c.pages}쪽`:"",c.isbn?`ISBN ${c.isbn}`:""].filter(Boolean).join(" · ");
 }
+function candidateCoverSources(c){
+  const out=[];
+  const push=url=>{ if(url && !out.includes(url)) out.push(normalizeCoverUrl(url)); };
+  push(c?.cover);
+  // Google Books sometimes has a front-cover image even when imageLinks is absent.
+  if(c?.source==="Google Books" && c?.sourceId){
+    push(`https://books.google.com/books/content?id=${encodeURIComponent(c.sourceId)}&printsec=frontcover&img=1&zoom=2&edge=curl&source=gbs_api`);
+    push(`https://books.google.com/books/publisher/content?id=${encodeURIComponent(c.sourceId)}&printsec=frontcover&img=1&zoom=2&edge=curl&source=gbs_api`);
+  }
+  // Open Library supports CoverID / OLID / ISBN cover addressing.
+  const olid=String(c?.sourceId||"").match(/\/books\/([^/?#]+)/)?.[1];
+  if(olid) push(`https://covers.openlibrary.org/b/olid/${encodeURIComponent(olid)}-L.jpg?default=false`);
+  if(c?.isbn13) push(`https://covers.openlibrary.org/b/isbn/${encodeURIComponent(c.isbn13)}-L.jpg?default=false`);
+  if(c?.isbn10) push(`https://covers.openlibrary.org/b/isbn/${encodeURIComponent(c.isbn10)}-L.jpg?default=false`);
+  if(c?.isbn && !c?.isbn13 && !c?.isbn10) push(`https://covers.openlibrary.org/b/isbn/${encodeURIComponent(c.isbn)}-L.jpg?default=false`);
+  return out.filter(Boolean);
+}
+window.__bookaholicCoverFallback=function(img){
+  try{
+    const sources=JSON.parse(decodeURIComponent(img.dataset.coverSources||"%5B%5D"));
+    let idx=Number(img.dataset.coverIndex||0)+1;
+    if(idx<sources.length){
+      img.dataset.coverIndex=String(idx);
+      img.src=sources[idx];
+      return;
+    }
+  }catch(_){}
+  const host=img.closest(".book-edition-cover");
+  if(host){
+    host.classList.add("cover-missing");
+    host.innerHTML="<span>📖</span>";
+  }else{
+    img.remove();
+  }
+};
 function renderBookSearchResults(candidates, hostId="bookSearchResults", mode="add"){
   const host=document.getElementById(hostId); if(!host) return;
   if(!candidates.length){ host.classList.remove("hidden"); host.innerHTML=`<div class="book-search-empty">검색 결과가 없어요. 제목·저자 또는 ISBN으로 다시 검색해 보세요.</div>`; return; }
   host.classList.remove("hidden");
-  host.innerHTML=candidates.map((c,i)=>`<article class="book-edition-card" data-book-result="${i}">
-    <div class="book-edition-cover">${c.cover?`<img src="${escapeAttr(c.cover)}" alt="" loading="lazy" onerror="this.closest('.book-edition-cover').classList.add('cover-missing');this.remove()">`:`<span>📖</span>`}</div>
+  host.innerHTML=candidates.map((c,i)=>{
+    const coverSources=candidateCoverSources(c);
+    const coverHtml=coverSources.length
+      ? `<img src="${escapeAttr(coverSources[0])}" data-cover-index="0" data-cover-sources="${escapeAttr(encodeURIComponent(JSON.stringify(coverSources)))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="window.__bookaholicCoverFallback(this)">`
+      : `<span>📖</span>`;
+    return `<article class="book-edition-card" data-book-result="${i}">
+    <div class="book-edition-cover">${coverHtml}</div>
     <div class="book-edition-info"><b data-i18n-ignore="true">${escapeHtml(c.title)}</b>${c.subtitle?`<span data-i18n-ignore="true">${escapeHtml(c.subtitle)}</span>`:""}<small data-i18n-ignore="true">${escapeHtml(bookCandidateMeta(c)||"판본 정보 없음")}</small></div>
     <div class="book-edition-actions">${mode==="edit"?`<button type="button" class="secondary" data-cover-only="${i}">표지만</button><button type="button" data-edition-apply="${i}">이 판본</button>`:`<button type="button" data-book-select="${i}">이 판본 선택</button>`}</div>
-  </article>`).join("");
+  </article>`;
+  }).join("");
 }
 function selectBookCandidate(index){
   const c=bookSearchCandidates[Number(index)]; if(!c) return;
@@ -5197,7 +5238,7 @@ document
       else{ await updateBook({title:c.title||b.title,author:c.author||b.author,publisher:c.publisher||b.publisher,totalPages:c.pages||b.totalPages,coverImage:c.cover||b.coverImage,isbn:c.isbn||b.isbn||"",publishedDate:c.publishedDate||b.publishedDate||"",bookSource:c.source||"",sourceId:c.sourceId||""}); }
       el.classList.add("hidden"); renderDetail(); showToast(tr026("표지와 판본 정보를 적용했어요."),"success");
     });
-    const doSearch=async()=>{const q=el.querySelector("#editionPickerQuery").value.trim();const st=el.querySelector("#editionPickerStatus");if(!q)return;st.textContent=tr026("판본과 표지를 찾는 중…");try{const arr=await searchBookCandidates(q);window.__editionCandidates=arr;renderBookSearchResults(arr,"editionPickerResults","edit");st.textContent=arr.length?`${arr.length}${tr026("개의 판본을 찾았어요.")}`:tr026("검색 결과가 없어요.");}catch(err){console.error("edition search failed",err);st.textContent=tr026("표지 검색 연결에 실패했어요. 잠시 뒤 다시 시도해 주세요.");}};
+    const doSearch=async()=>{const q=el.querySelector("#editionPickerQuery").value.trim();const st=el.querySelector("#editionPickerStatus");if(!q)return;st.textContent=tr026("판본과 표지를 찾는 중…");try{const arr=await searchBookCandidates(q);window.__editionCandidates=arr;renderBookSearchResults(arr,"editionPickerResults","edit");st.textContent=arr.length?`${arr.length}${tr026("개의 판본을 찾았어요.")} · ${arr.filter(x=>candidateCoverSources(x).length).length}개는 표지 후보가 있어요.`:tr026("검색 결과가 없어요.");}catch(err){console.error("edition search failed",err);st.textContent=tr026("표지 검색 연결에 실패했어요. 잠시 뒤 다시 시도해 주세요.");}};
     el.querySelector("#editionPickerSearch").onclick=doSearch; el.querySelector("#editionPickerQuery").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();doSearch();}};
   }
   window.openEditionPickerForBook=function(book){ ensureEditionPickerModal(); const modal=document.getElementById("editionPickerModal"); modal.classList.remove("hidden"); const q=modal.querySelector("#editionPickerQuery"); q.value=[book?.title,book?.author].filter(Boolean).join(" "); modal.querySelector("#editionPickerResults").innerHTML=""; modal.querySelector("#editionPickerStatus").textContent=""; setTimeout(()=>modal.querySelector("#editionPickerSearch")?.click(),30); };
@@ -5277,7 +5318,8 @@ document
     const toks=searchTokens(raw);let s=0;
     if(title===q)s+=120; if(title.startsWith(q))s+=85; if(title.includes(q))s+=70;
     toks.forEach(tok=>{if(title.includes(tok))s+=28;else if(author.includes(tok))s+=14;else if(pub.includes(tok))s+=5;});
-    if(c.cover)s+=22;if(c.publisher)s+=5;if(c.isbn)s+=5; if(c.language==="ko"||c.language==="kor")s+=7;
+    if(c.cover)s+=28;else if((c.source==="Google Books"&&c.sourceId)||c.isbn||String(c.sourceId||"").startsWith("/books/"))s+=10;
+    if(c.publisher)s+=5;if(c.isbn)s+=5; if(c.language==="ko"||c.language==="kor")s+=7;
     return s;
   }
   async function fetchJson(url,timeoutMs=8000){
@@ -5371,14 +5413,18 @@ document
     setTimeout(()=>{setEmailAuthMode(mode);document.getElementById("emailAuthModal")?.classList.remove("hidden");},0);
   }
   function ensurePublicAuthDock(){
-    let dock=document.getElementById("publicAuthDock");if(!dock){dock=document.createElement("div");dock.id="publicAuthDock";dock.className="public-auth-dock sans";dock.innerHTML=`<button type="button" id="publicLoginBtn">${t32("로그인")}</button><button type="button" id="publicSignupBtn" class="primary">${t32("회원가입")}</button>`;document.body.appendChild(dock);dock.querySelector("#publicLoginBtn").onclick=()=>openAuthMode("login");dock.querySelector("#publicSignupBtn").onclick=()=>openAuthMode("signup");}
+    let dock=document.getElementById("publicAuthDock");if(!dock){dock=document.createElement("div");dock.id="publicAuthDock";dock.className="public-auth-dock sans";dock.innerHTML=`<button type="button" id="publicLoginBtn" aria-label="${t32("로그인")}">${t32("로그인")}</button><button type="button" id="publicSignupBtn" class="primary" aria-label="${t32("회원가입")}">${t32("회원가입")}</button>`;document.body.appendChild(dock);dock.querySelector("#publicLoginBtn").onclick=()=>openAuthMode("login");dock.querySelector("#publicSignupBtn").onclick=()=>openAuthMode("signup");}
     supabaseClient.auth.getSession().then(({data})=>dock.classList.toggle("hidden",!!data.session));return dock;
   }
   function ensureAuthGateClarity(){
     const gate=document.getElementById("authGate");if(!gate)return;
     const email=document.getElementById("authGateEmailBtn");if(email){email.textContent=t32("로그인");email.onclick=e=>{e.preventDefault();openAuthMode("login");};}
+    if(email){
+      email.classList.add("auth-gate-login-btn");
+      email.setAttribute("aria-label",t32("로그인"));
+    }
     if(!document.getElementById("authGateSignupBtn")){
-      const btn=document.createElement("button");btn.id="authGateSignupBtn";btn.type="button";btn.className="auth-gate-signup-btn";btn.textContent=t32("회원가입");btn.onclick=()=>openAuthMode("signup");email?.insertAdjacentElement("afterend",btn);
+      const btn=document.createElement("button");btn.id="authGateSignupBtn";btn.type="button";btn.className="auth-gate-signup-btn";btn.textContent=t32("회원가입");btn.setAttribute("aria-label",t32("회원가입"));btn.onclick=()=>openAuthMode("signup");email?.insertAdjacentElement("afterend",btn);
     }
   }
 
