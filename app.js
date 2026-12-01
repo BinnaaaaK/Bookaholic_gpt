@@ -3792,6 +3792,7 @@ document
         <span class="account-dock-label">${uxTr("계정")}</span>
         <span aria-hidden="true">⌄</span>
       </button>
+      <button type="button" id="accountQuickLogout" class="account-quick-logout">${uxTr("로그아웃")}</button>
       <div id="accountDockMenu" class="account-dock-menu hidden" role="menu">
         <div class="account-dock-user">
           <span>${uxTr("로그인 계정")}</span>
@@ -3834,6 +3835,7 @@ document
       setTimeout(()=>startOnboarding(true),140);
     };
     dock.querySelector("#accountLogoutAction").onclick=()=>document.getElementById("logoutBtn")?.click();
+    dock.querySelector("#accountQuickLogout").onclick=()=>document.getElementById("logoutBtn")?.click();
 
     // Older builds or browser translations could leave a stray “설명” action.
     // If one is present, make it useful instead of leaving a dead button.
